@@ -476,8 +476,11 @@ func writeSessionIntentLine(b *strings.Builder, s *EntireSettings, sty statusSty
 	b.WriteString(sty.render(sty.dim, "  Session intent · "))
 	if s.IsSessionIntentEnabled() {
 		b.WriteString("on")
-	} else {
-		b.WriteString("off")
+		return
+	}
+	b.WriteString("off")
+	if by := s.SessionIntentOffBy(); by != "" {
+		b.WriteString(sty.render(sty.dim, " (turned off by "+by+")"))
 	}
 }
 
@@ -1421,8 +1424,10 @@ type statusJSON struct {
 	SecretScanners []string `json:"secret_scanners,omitempty"`
 	// SessionIntent is whether agents are asked for a session intent; set
 	// whenever Entire is enabled, so an explicit false shows an opt-out took.
-	SessionIntent *bool  `json:"session_intent,omitempty"`
-	Error         string `json:"error,omitempty"`
+	SessionIntent *bool `json:"session_intent,omitempty"`
+	// SessionIntentOffBy names the setting that turned session intent off.
+	SessionIntentOffBy string `json:"session_intent_off_by,omitempty"`
+	Error              string `json:"error,omitempty"`
 }
 
 type codexHooksStatusJSON struct {
@@ -1512,6 +1517,7 @@ func runStatusJSON(ctx context.Context, w io.Writer) error {
 		fillStatusAgentsJSON(ctx, s, &result)
 		sessionIntent := s.IsSessionIntentEnabled()
 		result.SessionIntent = &sessionIntent
+		result.SessionIntentOffBy = s.SessionIntentOffBy()
 		result.UncoveredAgents = statusUncoveredAgents(ctx, s)
 		if backend, source, ok := checkpointBackendInEffect(ctx); ok {
 			result.CheckpointBackend = backend
